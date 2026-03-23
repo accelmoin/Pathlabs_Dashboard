@@ -1,0 +1,17 @@
+{
+  "spreadsheetUrl": "1_7CTLRtpOz2swCYufLVO9gJnXPVzGaUZEhKuCZRB0CA",
+  "spreadsheetId": "",
+  "range": "",
+  "thresholds": {
+    "under": 70,
+    "over": 100
+  },
+  "columns": {
+    "person": "",
+    "team": "",
+    "period": "",
+    "utilization": "",
+    "allocatedHours": "",
+    "capacityHours": ""
+  }
+}

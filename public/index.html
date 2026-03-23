@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pathlabs Utilization Dashboard</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p id="loadingText">Loading dashboard...</p>
+    </div>
+
+    <div class="message error-message" id="errorMessage"></div>
+    <div class="message success-message" id="successMessage"></div>
+    <div class="message warning-message" id="warningMessage"></div>
+    <div class="message info-message" id="infoMessage"></div>
+
+    <header class="header">
+      <div class="header-left">
+        <div class="logo-frame">
+          <img
+            class="logo-image"
+            src="https://media.licdn.com/dms/image/v2/C4D0BAQEnPVrZ68_Buw/company-logo_200_200/company-logo_200_200/0/1631309778972?e=2147483647&v=beta&t=8CWPeDJxxKuLmzyS2rNXtjtzcI5Dl5n0TpQGsuqchdQ"
+            alt="Pathlabs logo"
+          >
+        </div>
+        <div class="header-title">
+          <h1>Pathlabs Utilization Dashboard</h1>
+          <p>Live Google Sheets reporting for overview and billable workload distribution</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="header-badge" id="liveSyncBadge">Live sync ready</div>
+        <button class="btn btn-quiet btn-small" id="refreshBtn">Refresh</button>
+        <button class="profile-btn" id="profileBtn">Info</button>
+        <div class="profile-dropdown" id="profileDropdown">
+          <h3>Dashboard Info</h3>
+          <div class="profile-info">
+            <div class="profile-item">
+              <strong>Spreadsheet</strong>
+              <span id="profileSpreadsheet">Loading...</span>
+            </div>
+            <div class="profile-item">
+              <strong>Service Account</strong>
+              <span id="profileServiceAccount">Loading...</span>
+            </div>
+            <div class="profile-item">
+              <strong>Last Updated</strong>
+              <span id="profileLastUpdated">Loading...</span>
+            </div>
+            <div class="profile-item">
+              <strong>Auto Refresh</strong>
+              <span>Every 60 seconds</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="filters">
+      <div class="filters-grid">
+        <div class="filter-group">
+          <label for="monthFilter">Month</label>
+          <select id="monthFilter">
+            <option value="">All Months</option>
+          </select>
+          <label class="toggle-row" for="includeFutureMonths">
+            <input type="checkbox" id="includeFutureMonths">
+            <span>Include future months</span>
+          </label>
+          <div class="help-text" id="monthSummary">Choose a month or keep all months for aggregate analysis.</div>
+        </div>
+
+        <div class="filter-group filter-group-wide">
+          <label for="accountSearch">Account Selection</label>
+          <div class="selector-shell">
+            <div class="selector-header">
+              <label class="selector-check">
+                <input type="checkbox" id="selectAllAccounts" checked>
+                <span>Select All Accounts</span>
+              </label>
+              <input type="text" id="accountSearch" placeholder="Search accounts...">
+            </div>
+            <div class="selector-list" id="accountCheckboxContainer"></div>
+          </div>
+          <div class="help-text" id="accountSummary">Uncheck accounts to exclude them from every card and export.</div>
+        </div>
+
+        <div class="filter-group">
+          <label for="platformFilter">Platform</label>
+          <select id="platformFilter" multiple></select>
+          <div class="tag-list" id="platformTags"></div>
+          <div class="help-text" id="platformSummary">Use Ctrl or Cmd to select multiple platforms.</div>
+        </div>
+
+        <div class="filter-group">
+          <label for="resourceFilter">Resource Name</label>
+          <input type="text" id="resourceFilter" list="resourceOptions" placeholder="Search resource...">
+          <datalist id="resourceOptions"></datalist>
+          <div class="help-text">Leave blank for all resources.</div>
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button class="btn btn-secondary" id="resetBtn">Reset Filters</button>
+        <button class="btn btn-primary" id="applyBtn">Apply Filters</button>
+      </div>
+    </section>
+
+    <div class="view-toggle">
+      <button class="view-btn active" data-view="overview">Overview</button>
+      <button class="view-btn" data-view="billable">Billable Resources</button>
+    </div>
+
+    <section class="kpi-container" id="kpiContainer">
+      <article class="kpi-card">
+        <div class="kpi-value" id="totalHours">0</div>
+        <div class="kpi-label">Total Hours</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-value" id="workHours">0</div>
+        <div class="kpi-label">Work Hours</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-value" id="avgHours">0</div>
+        <div class="kpi-label">Avg Hours per Resource</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-value" id="activeResources">0</div>
+        <div class="kpi-label">Active Resources</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-value" id="leaveHours">0</div>
+        <div class="kpi-label">Leave Hours</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-value" id="utilization">0%</div>
+        <div class="kpi-label">Utilization Rate</div>
+      </article>
+    </section>
+
+    <main class="content-grid" id="overviewView">
+      <section class="card">
+        <div class="card-header">
+          <h2>Account Total Time</h2>
+          <button class="btn btn-secondary btn-small export-btn" data-card="accountTotal">Export CSV</button>
+        </div>
+        <div class="card-body table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Hours</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody id="accountTotalBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Account + Platform Breakdown</h2>
+          <button class="btn btn-secondary btn-small export-btn" data-card="accountPlatform">Export CSV</button>
+        </div>
+        <div class="card-body breakdown-scroll" id="accountPlatformBody"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Resource Utilization</h2>
+          <button class="btn btn-secondary btn-small export-btn" data-card="resourceUtilization">Export CSV</button>
+        </div>
+        <div class="card-body table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Resource</th>
+                <th>Total</th>
+                <th>Work</th>
+                <th>Leave</th>
+              </tr>
+            </thead>
+            <tbody id="resourceUtilizationBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Account + Resource Breakdown</h2>
+          <button class="btn btn-secondary btn-small export-btn" data-card="accountResource">Export CSV</button>
+        </div>
+        <div class="card-body breakdown-scroll" id="accountResourceBody"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Monthly Trend</h2>
+        </div>
+        <div class="card-body chart-wrap" id="monthlyTrendChart"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Platform Distribution</h2>
+        </div>
+        <div class="card-body chart-wrap" id="platformDistributionChart"></div>
+      </section>
+    </main>
+
+    <main class="content-grid" id="billableView" hidden>
+      <section class="card billable">
+        <div class="card-header">
+          <h2>Billable Resource Utilization</h2>
+          <button class="btn btn-blue btn-small export-btn" data-card="billableResourceUtilization">Export CSV</button>
+        </div>
+        <div class="card-body table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Resource</th>
+                <th>Total</th>
+                <th>Actual</th>
+                <th>Distributed</th>
+              </tr>
+            </thead>
+            <tbody id="billableResourceUtilizationBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card billable">
+        <div class="card-header">
+          <h2>Billable Account + Resource</h2>
+          <button class="btn btn-blue btn-small export-btn" data-card="billableAccountResource">Export CSV</button>
+        </div>
+        <div class="card-body breakdown-scroll" id="billableAccountResourceBody"></div>
+      </section>
+
+      <section class="card billable">
+        <div class="card-header">
+          <h2>Billable Resources Overview</h2>
+        </div>
+        <div class="card-body stack-gap">
+          <div class="mini-kpi-grid">
+            <article class="mini-kpi-card">
+              <div class="mini-kpi-value" id="billableTotalHours">0</div>
+              <div class="mini-kpi-label">Billable Hours</div>
+            </article>
+            <article class="mini-kpi-card">
+              <div class="mini-kpi-value" id="billableAvgHours">0</div>
+              <div class="mini-kpi-label">Avg per Resource</div>
+            </article>
+          </div>
+          <div class="resource-list">
+            <h3>Billable Resources</h3>
+            <ul id="billableResourceList"></ul>
+          </div>
+          <div class="resource-list">
+            <h3>Non-Billable Resources</h3>
+            <ul id="nonBillableResourceList"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card billable">
+        <div class="card-header">
+          <h2>Non-Billable Distribution</h2>
+        </div>
+        <div class="card-body stack-gap" id="distributionSummary"></div>
+      </section>
+    </main>
+
+    <footer class="stats-bar">
+      <span>Last updated: <strong id="lastUpdated">Never</strong></span>
+      <span>Rows: <strong id="dataRowsCount">0</strong> total, <strong id="filteredRowsCount">0</strong> filtered</span>
+      <span>Status: <strong class="status-indicator status-unknown" id="systemStatus">Initializing</strong></span>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+  </html>

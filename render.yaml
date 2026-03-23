@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: pathlabs-utilization-dashboard
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SPREADSHEET_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: INCLUDE_FUTURE_MONTHS
+        value: "false"
+      - key: UTILIZATION_THRESHOLD_UNDER
+        value: "70"
+      - key: UTILIZATION_THRESHOLD_OVER
+        value: "100"
