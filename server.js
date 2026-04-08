@@ -1874,7 +1874,7 @@ const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === path.
 
 if (isMainModule) {
   const port = Number.parseInt(process.env.PORT || "3000", 10);
-  server.listen(port, () => {
+  server.listen(port, "0.0.0.0", () => {
     console.log(`Utilization dashboard running at http://localhost:${port}`);
   });
 }
