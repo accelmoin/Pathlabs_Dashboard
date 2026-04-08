@@ -26,6 +26,7 @@ const elements = {
   resourceOptions: document.querySelector("#resourceOptions"),
   applyBtn: document.querySelector("#applyBtn"),
   resetBtn: document.querySelector("#resetBtn"),
+  exportDashboardBtn: document.querySelector("#exportDashboardBtn"),
   viewButtons: [...document.querySelectorAll(".view-btn")],
   overviewView: document.querySelector("#overviewView"),
   billableView: document.querySelector("#billableView"),
@@ -162,6 +163,7 @@ async function fetchText(url, options) {
 function setupEventListeners() {
   elements.applyBtn.addEventListener("click", applyFilters);
   elements.resetBtn.addEventListener("click", resetFilters);
+  elements.exportDashboardBtn.addEventListener("click", exportDashboard);
   elements.refreshBtn.addEventListener("click", refreshLiveData);
   elements.profileBtn.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -782,6 +784,14 @@ function resetFilters() {
 }
 
 async function exportCard(cardType) {
+  await exportCsvPayload(cardType, cardType, `Exported ${cardType}.`);
+}
+
+async function exportDashboard() {
+  await exportCsvPayload("dashboardAll", "dashboard_export", "Exported dashboard snapshot.");
+}
+
+async function exportCsvPayload(cardType, filePrefix, successMessage) {
   collectFilters();
   showLoading("Preparing CSV export...");
   try {
@@ -800,12 +810,12 @@ async function exportCard(cardType) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${cardType}_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `${filePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    showMessage("success", `Exported ${cardType}.`);
+    showMessage("success", successMessage);
   } catch (error) {
     showMessage("error", error.message);
   } finally {

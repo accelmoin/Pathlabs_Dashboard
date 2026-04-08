@@ -626,7 +626,7 @@ function detectDnuLeaveHours(account, leaveType) {
 
 function isLeaveRow(account, milestone, comment) {
   const text = `${safeString(account)} ${safeString(milestone)} ${safeString(comment)}`.toLowerCase();
-  return text.includes("leave") || text.includes("lwp") || text.includes("sl") || text.includes("pl");
+  return /\bleave\b|\blwp\b|\bsl\b|\bpl\b|\bholiday\b|\bhalf\s*day\b/.test(text);
 }
 
 function getHeaderName(headers, aliases) {
@@ -1450,8 +1450,190 @@ function generateCsv(rows, headers) {
   ].join("\n");
 }
 
+function buildCsvSection(title, headers, rows) {
+  const headerLine = headers.join(",");
+  const bodyLines = rows.length
+    ? rows.map((row) => headers.map((header) => {
+      const stringValue = safeString(row[header]);
+      if (stringValue.includes(",") || stringValue.includes('"') || stringValue.includes("\n")) {
+        return `"${stringValue.replace(/"/g, '""')}"`;
+      }
+      return stringValue;
+    }).join(","))
+    : [headers.map((header, index) => {
+      if (index === 0) {
+        return "No data";
+      }
+      return "";
+    }).join(",")];
+
+  return [
+    `Section,${title}`,
+    headerLine,
+    ...bodyLines
+  ].join("\n");
+}
+
+function buildDashboardCsvPayload(dashboardData) {
+  const filters = dashboardData.filters || {};
+  const sections = [];
+
+  sections.push(buildCsvSection("Dashboard Filters", ["Field", "Value"], [
+    { Field: "Spreadsheet", Value: dashboardData.spreadsheetTitle || "Unknown" },
+    { Field: "Generated At", Value: dashboardData.timestamp || "" },
+    { Field: "Selected Month", Value: filters.month || "All Months" },
+    { Field: "Selected Accounts", Value: filters.accounts?.length ? filters.accounts.join(" | ") : "All Accounts" },
+    { Field: "Selected Platforms", Value: filters.platforms?.length ? filters.platforms.join(" | ") : "All Platforms" },
+    { Field: "Selected Resource", Value: filters.resource || "All Resources" },
+    { Field: "Include Future Months", Value: filters.includeFutureMonths ? "Yes" : "No" },
+    { Field: "Total Rows", Value: dashboardData.totalRows ?? 0 },
+    { Field: "Filtered Rows", Value: dashboardData.filteredRows ?? 0 },
+    { Field: "Billable Rows", Value: dashboardData.billableRows ?? 0 },
+    { Field: "Non-Billable Rows", Value: dashboardData.nonBillableRows ?? 0 }
+  ]));
+
+  sections.push(buildCsvSection("Overview KPIs", ["Metric", "Value"], [
+    { Metric: "Total Hours", Value: formatForExport(dashboardData.kpis?.totalHours ?? 0) },
+    { Metric: "Work Hours", Value: formatForExport(dashboardData.kpis?.workHours ?? 0) },
+    { Metric: "Leave Hours", Value: formatForExport(dashboardData.kpis?.leaveHours ?? 0) },
+    { Metric: "Active Resources", Value: dashboardData.kpis?.activeResources ?? 0 },
+    { Metric: "Billable Resources", Value: dashboardData.kpis?.billableResources ?? 0 },
+    { Metric: "Non-Billable Resources", Value: dashboardData.kpis?.nonBillableResources ?? 0 },
+    { Metric: "Avg Hours Per Resource", Value: formatForExport(dashboardData.kpis?.avgHoursPerResource ?? 0) },
+    { Metric: "Utilization Rate", Value: formatForExport(dashboardData.kpis?.utilizationRate ?? 0) }
+  ]));
+
+  sections.push(buildCsvSection("Account Total Time", ["Account", "Hours"], (
+    dashboardData.accountTotals || []
+  ).map((item) => ({
+    Account: item.account,
+    Hours: formatForExport(item.hours)
+  }))));
+
+  sections.push(buildCsvSection("Account Platform Breakdown", ["Account", "Platform", "Hours"], (
+    Object.entries(dashboardData.accountPlatformBreakdown || {}).flatMap(([account, platforms]) =>
+      platforms.map((platform) => ({
+        Account: account,
+        Platform: platform.platform,
+        Hours: formatForExport(platform.hours)
+      }))
+    )
+  )));
+
+  sections.push(buildCsvSection("Resource Utilization", ["Resource", "Total Hours", "Work Hours", "Leave Hours", "Billable"], (
+    dashboardData.resourceTotals || []
+  ).map((item) => ({
+    Resource: item.resource,
+    "Total Hours": formatForExport(item.hours),
+    "Work Hours": formatForExport(item.workHours),
+    "Leave Hours": formatForExport(item.leaveHours),
+    Billable: item.isBillable ? "Yes" : "No"
+  }))));
+
+  sections.push(buildCsvSection("Account Resource Breakdown", ["Account", "Resource", "Hours", "Billable"], (
+    Object.entries(dashboardData.accountResourceBreakdown || {}).flatMap(([account, resources]) =>
+      resources.map((resource) => ({
+        Account: account,
+        Resource: resource.resource,
+        Hours: formatForExport(resource.hours),
+        Billable: resource.isBillable ? "Yes" : "No"
+      }))
+    )
+  )));
+
+  sections.push(buildCsvSection("Monthly Trend", ["Month", "Label", "Total Hours", "Work Hours", "Leave Hours"], (
+    dashboardData.timeseries || []
+  ).map((item) => ({
+    Month: item.month,
+    Label: item.label || formatMonthLabel(item.month),
+    "Total Hours": formatForExport(item.hours),
+    "Work Hours": formatForExport(item.workHours),
+    "Leave Hours": formatForExport(item.leaveHours)
+  }))));
+
+  sections.push(buildCsvSection("Platform Distribution", ["Platform", "Hours"], (
+    dashboardData.platformDistribution || []
+  ).map((item) => ({
+    Platform: item.platform,
+    Hours: formatForExport(item.hours)
+  }))));
+
+  sections.push(buildCsvSection("Billable KPIs", ["Metric", "Value"], [
+    { Metric: "Total Hours", Value: formatForExport(dashboardData.billableKpis?.totalHours ?? 0) },
+    { Metric: "Work Hours", Value: formatForExport(dashboardData.billableKpis?.workHours ?? 0) },
+    { Metric: "Leave Hours", Value: formatForExport(dashboardData.billableKpis?.leaveHours ?? 0) },
+    { Metric: "Active Resources", Value: dashboardData.billableKpis?.activeResources ?? 0 },
+    { Metric: "Avg Hours Per Resource", Value: formatForExport(dashboardData.billableKpis?.avgHoursPerResource ?? 0) },
+    { Metric: "Utilization Rate", Value: formatForExport(dashboardData.billableKpis?.utilizationRate ?? 0) }
+  ]));
+
+  sections.push(buildCsvSection("Billable Resource Utilization", ["Resource", "Total Hours", "Actual Hours", "Distributed Hours", "Work Hours", "Leave Hours"], (
+    dashboardData.billableResourceTotals || []
+  ).map((item) => ({
+    Resource: item.resource,
+    "Total Hours": formatForExport(item.hours),
+    "Actual Hours": formatForExport(item.actualHours),
+    "Distributed Hours": formatForExport(item.distributedHours),
+    "Work Hours": formatForExport(item.workHours),
+    "Leave Hours": formatForExport(item.leaveHours)
+  }))));
+
+  sections.push(buildCsvSection("Billable Account Resource", ["Account", "Resource", "Total Hours", "Actual Hours", "Distributed Hours"], (
+    Object.entries(dashboardData.billableAccountResourceBreakdown || {}).flatMap(([account, resources]) =>
+      resources.map((resource) => ({
+        Account: account,
+        Resource: resource.resource,
+        "Total Hours": formatForExport(resource.hours),
+        "Actual Hours": formatForExport(resource.actualHours),
+        "Distributed Hours": formatForExport(resource.distributedHours)
+      }))
+    )
+  )));
+
+  sections.push(buildCsvSection("Resource Classification", ["Type", "Resource"], [
+    ...(dashboardData.billableResources || []).map((resource) => ({ Type: "Billable", Resource: resource })),
+    ...(dashboardData.nonBillableResources || []).map((resource) => ({ Type: "Non-Billable", Resource: resource }))
+  ]));
+
+  sections.push(buildCsvSection("Distribution Summary", ["Metric", "Value"], [
+    { Metric: "Total Non-Billable Hours", Value: formatForExport(dashboardData.distributionDetails?.totalNonBillableHours ?? 0) },
+    { Metric: "Billable Resource Count", Value: dashboardData.distributionDetails?.billableResourceCount ?? 0 },
+    { Metric: "Hours Per Resource", Value: formatForExport(dashboardData.distributionDetails?.hoursPerResource ?? 0) },
+    { Metric: "Non-Billable Resources", Value: (dashboardData.distributionDetails?.nonBillableResources || []).join(" | ") || "None" }
+  ]));
+
+  sections.push(buildCsvSection("Distribution By Account", ["Account", "Hours"], (
+    Object.entries(dashboardData.distributionDetails?.accountDistribution || {}).map(([account, hours]) => ({
+      Account: account,
+      Hours: formatForExport(hours)
+    }))
+  )));
+
+  sections.push(buildCsvSection("Distribution By Resource", ["Resource", "Hours"], (
+    Object.entries(dashboardData.distributionDetails?.resourceDistribution || {}).map(([resource, hours]) => ({
+      Resource: resource,
+      Hours: formatForExport(hours)
+    }))
+  )));
+
+  sections.push(buildCsvSection("Distribution By Account Resource", ["Account", "Resource", "Distributed Hours"], (
+    Object.entries(dashboardData.distributionDetails?.accountResourceDistribution || {}).flatMap(([account, resources]) =>
+      Object.entries(resources).map(([resource, hours]) => ({
+        Account: account,
+        Resource: resource,
+        "Distributed Hours": formatForExport(hours)
+      }))
+    )
+  )));
+
+  return sections.join("\n\n");
+}
+
 function buildCsvPayload(dashboardData, cardType) {
   switch (cardType) {
+    case "dashboardAll":
+      return buildDashboardCsvPayload(dashboardData);
+
     case "accountTotal":
       return generateCsv(
         dashboardData.accountTotals.map((item) => ({
